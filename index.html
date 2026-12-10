@@ -860,6 +860,13 @@ function otherOf(d) {
   return o;
 }
 function dropOther(id) { const o = others.get(id); if (o) { scene.remove(o.g); others.delete(id); roomCount(); } }
+// 연결 안 될 때 이유를 화면에 남김 (방 표시를 누르면 보임) — 원인 찾기용
+function roomFail(why) {
+  console.warn('[같은 방] 연결 안 됨:', why);
+  $('roomPill').textContent = '⚠️ 같은 방 연결 안 됨'; $('roomPill').title = why;
+  $('roomPill').style.cursor = 'pointer';
+  $('roomPill').onclick = () => { $('toast').style.whiteSpace = 'normal'; toast('이유: ' + why); };
+}
 function roomCount() { $('roomPill').textContent = room ? `👥 ${others.size + 1}명 같이 찾는 중` : '👤 혼자 하기'; }
 async function joinRoom() {
   if (Q.has('shot') || Q.has('solo')) { roomCount(); return; }
@@ -877,11 +884,11 @@ async function joinRoom() {
         newPresences.forEach(p => { if (p.nick && p.id !== RUN) toast(`${p.nick} 들어왔어! 👋`); });
       })
       .on('presence', { event: 'leave' }, ({ key }) => dropOther(key))
-      .subscribe(async st => {
+      .subscribe(async (st, err) => {
         if (st === 'SUBSCRIBED') { room = ch; await ch.track({ id: RUN, nick: NICK }); roomCount(); sendPos(true); }
-        if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') { room = null; roomCount(); }
+        if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') { room = null; roomFail(`${st}${err ? ': ' + err.message : ''}`); }
       });
-  } catch (e) { room = null; roomCount(); }
+  } catch (e) { room = null; roomFail('불러오기 실패: ' + e.message); }
 }
 function sendPos(force) {
   if (!room) return;
